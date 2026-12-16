@@ -92,7 +92,7 @@ import com.resukisu.resukisu.KernelVersion
 import com.resukisu.resukisu.Natives
 import com.resukisu.resukisu.R
 import com.resukisu.resukisu.ksuApp
-import com.resukisu.resukisu.magica.GhostlockService
+import com.resukisu.resukisu.magica.JailbreakService
 import com.resukisu.resukisu.magica.MagicaService
 import com.resukisu.resukisu.ui.component.KsuIsValid
 import com.resukisu.resukisu.ui.component.SwipeableSnackbarHost
@@ -223,8 +223,12 @@ fun HomePage(
                                 }
                             }
                         },
-                        onClickGhostlock = {
-                            navigator.push(com.resukisu.resukisu.ui.navigation.Route.GhostlockLog)
+                        onClickExploit = {
+                            context.startForegroundService(
+                                Intent(context, JailbreakService::class.java)
+                                    .putExtra(JailbreakService.EXTRA_MANUAL, true)
+                            )
+                            navigator.push(Route.JailbreakLog)
                         }
                     )
 
@@ -514,7 +518,7 @@ private fun StatusCard(
     isHideVersion: Boolean = false,
     onClickInstall: () -> Unit = {},
     onClickJailbreak: () -> Unit = {},
-    onClickGhostlock: () -> Unit = {}
+    onClickExploit: () -> Unit = {}
 ) {
     val containerColor =
         if (systemStatus.ksuVersion != null)
@@ -656,13 +660,13 @@ private fun StatusCard(
                     }
 
                     Button(
-                        onClick = onClickGhostlock,
+                        onClick = onClickExploit,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.error,
                             contentColor = MaterialTheme.colorScheme.onError
                         )
                     ) {
-                        Text("GhostLock")
+                        Text(stringResource(R.string.home_timer_jailbreak))
                     }
                 }
 

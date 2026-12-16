@@ -101,7 +101,7 @@ sealed interface Route : NavKey, Parcelable {
 
     @Parcelize
     @Serializable
-    data object GhostlockLog : Route
+    data object JailbreakLog : Route
 
     @Parcelize
     @Serializable

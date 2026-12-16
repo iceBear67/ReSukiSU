@@ -1,63 +1,93 @@
-# ReSukiSU + GhostLock
+# ReSukiSU + CVE-2026-98260
 
-Fork of [ReSukiSU](https://github.com/ReSukiSU/ReSukiSU) with integrated GhostLock auto-jailbreak for OnePlus Ace 6T (locked bootloader).
+Fork of [ReSukiSU](https://github.com/ReSukiSU/ReSukiSU) with an integrated CVE-2026-98260 POSIX CPU timer exploit for OnePlus Ace 6T (PLR110) with a locked bootloader. It replaces the previous GhostLock (CVE-2026-43499) integration.
 
 ## What's Different
 
-This fork adds automatic jailbreak on boot for a specific device — no bootloader unlock, no boot image modification.
+This fork automatically attempts jailbreak on boot on the specific kernel below. The kernel exploit is launched through the existing local ADB channel as the `shell` user (uid 2000), then uses `libksud.so late-load` to load KernelSU.
 
 ### Added Components
 
 | File | Description |
 |------|-------------|
-| `GhostlockService.java` | Foreground service that runs the exploit on boot |
-| `GhostlockLog.kt` | Real-time exploit log screen (M3 Expressive style) |
-| `BootCompletedReceiver.java` | Modified: triggers GhostLock when KSU not loaded, skips on soft reboot |
-| `HomePage.kt` | Modified: GhostLock button (visible when KSU not installed on GKI kernel) |
-| `libghostlock.so` | Exploit binary (OnePlus Ace 6T specific) |
-| `libksud.so` | ksud with embedded kernelsu.ko |
+| `JailbreakService.java` | Foreground service that prepares and launches the exploit |
+| `JailbreakState.java` | Persistent failure record, boot reconciliation, and notifications |
+| `JailbreakLog.kt` | Real-time exploit log screen |
+| `TimerLauncher.java` | Mini-ADB client that runs the exploit as uid 2000 |
+| `BootCompletedReceiver.java` | Triggers the exploit when KSU is not loaded, blocked by failure records |
+| `HomePage.kt` | Exploit button (visible when KSU is not installed on GKI kernel) |
+| `libtimer.so` | Exploit binary for the target kernel, built from `timer/` |
+| `libksud.so` | ksud with embedded `kernelsu.ko` modules |
+| `timer/` | CVE-2026-98260 source, kernel profiles, and build Makefile |
 
 ### Boot Flow
 
 ```
 BOOT_COMPLETED
-  ├─ KSU loaded or su available → skip (normal boot / soft reboot)
-  └─ Neither → GhostlockService
-       → setsid exploit --bootstrap
-       → Write 1 (SELinux off) → mini-adb TCP 5555
-       → adb shell exploit (Write 2 → root)
-       → ksud late-load → KernelSU
-       → su load_policy → network fix
-       → dynamic manager registration
+  ├─ KSU loaded or su available → clear pending record, skip
+  ├─ previous attempt did not succeed → notification only, no auto launch
+  └─ otherwise
+       → record pending attempt with current boot_id
+       → JailbreakService
+            → copy libtimer.so and adbkey to /data/local/tmp/a
+            → mini-adb connects to 127.0.0.1:5555, authenticates with adbkey
+            → adb shell runs /data/local/tmp/a/e fake as uid 2000
+            → CVE-2026-98260 fake cred → ksud late-load → KernelSU
+            → script writes success to /data/local/tmp/a/timer_result
 ```
+
+`JailbreakService` runs the exploit as an independent shell process over ADB while the manager process only hosts the mini-ADB client and reads the log. The exploit parks after success and intentionally holds the fake cred page until reboot. Do not kill the parked shell process; reboot is the safe cleanup.
+
+### Bootloop Protection
+
+- Before launching, the service writes a pending attempt record containing the kernel boot ID (`/proc/sys/kernel/random/boot_id`) and commits it synchronously.
+- On the next boot, a pending record whose boot ID differs from the current boot is treated as a failure unless `/data/local/tmp/a/timer_result` contains a matching `success <boot_id>` result from the previous boot (which covers the case where `ksud late-load` force-stops the manager before it can clear the record).
+- When a failure record is detected, `BootCompletedReceiver` skips automatic launch and posts a notification that opens the log screen.
+- Manual retry from the log/exploit button clears the failure record on a new boot. A second attempt in the same boot is refused and asks for a reboot, since a failed attempt can leave a parked process holding a stale timer node.
 
 ### One-Time Setup
 
+The exploit must run as `shell` (uid 2000), so the device needs local ADB TCP access and an authorized key:
+
 ```bash
 adb tcpip 5555
+adb shell 'mkdir -p /data/local/tmp/a'
 adb push ~/.android/adbkey /data/local/tmp/a/adbkey
+adb shell 'chmod 0644 /data/local/tmp/a/adbkey'
 ```
 
-After first successful jailbreak, TCP 5555 persists via `resetprop` — subsequent boots are fully automatic.
+The service asks the `shell` user over mini-ADB to copy the packaged `libtimer.so` into `/data/local/tmp/a/e` and execute it, so the app process does not need write access to `/data/local/tmp`. The app only reads the authorized key and the exploit result from that directory.
+
+After the first successful run, the exploit script sets `persist.adb.tcp.port=5555` via `resetprop`, so subsequent boots have adbd listening on TCP 5555 automatically. If the first attempt fails, the failure record prevents repeated automatic attempts; restore the one-time setup, reboot, and retry from the manager UI.
 
 ## Target Device
 
 | | |
 |---|---|
-| Device | OnePlus Ace 6T (SM8845) |
-| OS | Android 16 |
-| Kernel | 6.12.38-android16-5 |
+| Device | OnePlus Ace 6T (PLR110) |
+| OS | Android 17 |
+| Kernel | `6.12.69-android16-6-g5fd39602326e-ab16372235-4k` |
 | Bootloader | Locked |
 
-This is a **device-specific build**. The exploit binary and kernel offsets only work on this exact kernel version.
+This is a **device-specific build**. The exploit profile matches `g5fd39602326e` at runtime; other kernels are rejected by the exploit.
 
 ## Build
 
+Build the exploit binary first:
+
 ```bash
-# Requires: Android SDK (API 36+), NDK 29, JDK 21
-cd manager
-./gradlew assembleRelease
+cd timer
+make ANDROID_HOME=~/Android/
 ```
+
+Then build the manager APK:
+
+```bash
+cd manager
+ANDROID_HOME=~/Android/ ./gradlew assembleRelease
+```
+
+Requires Android SDK (API 37), NDK 29.0.14206865, and JDK 21.
 
 ### Important: ksud is NOT included when building from source
 
@@ -69,11 +99,11 @@ The `libksud.so` binary (which contains embedded `kernelsu.ko` modules) is gitig
 
 Without this step, the APK will not contain ksud and KernelSU cannot be loaded. The exploit will still achieve root, but `su` will not persist.
 
-> The pre-built APK in this fork's releases (if available) already includes both `libksud.so` and `libghostlock.so`.
+> The pre-built APK in this fork's releases (if available) already includes both `libksud.so` and `libtimer.so`.
 
 ## Exploit Source
 
-See [ghostlock-ace6t](https://github.com/JoinChang/ghostlock-ace6t) for the exploit source code and technical details.
+See [zjns/CVE-2026-98260](https://github.com/zjns/CVE-2026-98260) for the exploit source and technical details. The mini-ADB launcher is adapted from the previous GhostLock integration.
 
 ## Upstream
 

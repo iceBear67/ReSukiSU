@@ -77,6 +77,10 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
             return
         }
 
+        if (com.resukisu.resukisu.magica.JailbreakState.isKsuLoaded()) {
+            com.resukisu.resukisu.magica.JailbreakState.recordSuccess(this)
+        }
+
         MainShell.setBuilder(generateMainShellBuilder())
 
         runCatching {

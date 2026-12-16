@@ -74,7 +74,7 @@ import com.resukisu.resukisu.ui.screen.DynamicManagerScreen
 import com.resukisu.resukisu.ui.screen.ExecuteModuleActionScreen
 import com.resukisu.resukisu.ui.screen.FlashIt
 import com.resukisu.resukisu.ui.screen.FlashScreen
-import com.resukisu.resukisu.ui.screen.GhostlockLogScreen
+import com.resukisu.resukisu.ui.screen.JailbreakLogScreen
 import com.resukisu.resukisu.ui.screen.InstallScreen
 import com.resukisu.resukisu.ui.screen.SulogScreen
 import com.resukisu.resukisu.ui.screen.TemplateEditorScreen
@@ -464,7 +464,7 @@ fun NavContainer(
                     }
                     entry<Route.Install> { key -> InstallScreen(key.preselectedKernelUri) }
                     entry<Route.Flash> { key -> FlashScreen(key.flashIt) }
-                    entry<Route.GhostlockLog> { GhostlockLogScreen() }
+                    entry<Route.JailbreakLog> { JailbreakLogScreen() }
                     entry<Route.ExecuteModuleAction> { key ->
                         ExecuteModuleActionScreen(
                             key.moduleId
@@ -598,8 +598,8 @@ private fun ShortcutIntentHandler(
     val intentStateValue by intentState.collectAsState()
     LaunchedEffect(intentStateValue) {
         val intent = activity.intent
-        if (intent?.action == "ghostlock_log") {
-            navigator.push(Route.GhostlockLog)
+        if (intent?.action == "jailbreak_log") {
+            navigator.push(Route.JailbreakLog)
             return@LaunchedEffect
         }
         val type = intent?.getStringExtra("shortcut_type") ?: return@LaunchedEffect

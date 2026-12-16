@@ -1,6 +1,5 @@
 package com.resukisu.resukisu.ui.screen
 
-import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -33,7 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.resukisu.resukisu.R
-import com.resukisu.resukisu.magica.GhostlockService
+import com.resukisu.resukisu.magica.JailbreakState
 import com.resukisu.resukisu.ui.component.settings.AppBackButton
 import com.resukisu.resukisu.ui.navigation.LocalNavigator
 import com.resukisu.resukisu.ui.theme.CardConfig
@@ -44,19 +43,19 @@ import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun GhostlockLogScreen() {
+fun JailbreakLogScreen() {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
+    val failureReason = remember { JailbreakState.getFailureReason(context) }
     var text by rememberSaveable { mutableStateOf("") }
     var status by remember { mutableStateOf(FlashingStatus.FLASHING) }
     val scrollState = rememberScrollState()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val cacheDir = context.cacheDir.absolutePath
-    val logPath = "$cacheDir/ghostlock_boot.log"
+    val logPath = "$cacheDir/jailbreak_boot.log"
     val ansiRegex = remember { Regex("\\x1b\\[[0-9;]*m") }
 
     LaunchedEffect(Unit) {
-        context.startForegroundService(Intent(context, GhostlockService::class.java))
         scrollBehavior.state.heightOffset = scrollBehavior.state.heightOffsetLimit
     }
 
@@ -69,10 +68,13 @@ fun GhostlockLogScreen() {
                 val cleaned = logFile.readText().replace(ansiRegex, "")
                 if (cleaned.isNotEmpty() && cleaned != text) text = cleaned
                 status = when {
-                    cleaned.contains("load_policy done") -> FlashingStatus.SUCCESS
-                    cleaned.contains("child is root") && cleaned.contains("mini-adb returned 0") -> FlashingStatus.SUCCESS
-                    cleaned.contains("failed after") || cleaned.contains("adbd not on TCP") -> FlashingStatus.FAILED
-                    cleaned.contains("exploit complete") -> FlashingStatus.SUCCESS
+                    cleaned.contains("KSU_LOADED") || cleaned.contains("JAILBREAK_SUCCESS") ->
+                        FlashingStatus.SUCCESS
+                    cleaned.contains("JAILBREAK_FAILED") ||
+                    cleaned.contains("kernel profile not matched") ||
+                    cleaned.contains("ksud missing") ||
+                    cleaned.contains("adbd not on TCP") ||
+                    cleaned.contains("key not authorized") -> FlashingStatus.FAILED
                     else -> FlashingStatus.FLASHING
                 }
             } catch (_: Exception) {}
@@ -97,9 +99,9 @@ fun GhostlockLogScreen() {
                 title = {
                     Text(
                         text = when (status) {
-                            FlashingStatus.FLASHING -> "GhostLock"
-                            FlashingStatus.SUCCESS -> stringResource(R.string.flash_success)
-                            FlashingStatus.FAILED -> stringResource(R.string.flash_failed)
+                            FlashingStatus.FLASHING -> stringResource(R.string.home_jailbreak)
+                            FlashingStatus.SUCCESS -> stringResource(R.string.jailbreak_success)
+                            FlashingStatus.FAILED -> stringResource(R.string.jailbreak_failed)
                         },
                         color = statusColor
                     )
@@ -137,7 +139,9 @@ fun GhostlockLogScreen() {
             ) {
                 Text(
                     modifier = Modifier.padding(16.dp),
-                    text = text.ifEmpty { "Waiting for exploit..." },
+                    text = text.ifEmpty {
+                        failureReason.ifEmpty { "Waiting for exploit..." }
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSurface
