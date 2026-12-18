@@ -24,6 +24,13 @@ public class JailbreakService extends Service {
     private static final int ADB_PORT = 5555;
     private static final String ADB_KEY = "/data/local/tmp/a/adbkey";
     private static final String LOG_NAME = "jailbreak_boot.log";
+    private static final String UAR_KERNEL_MATCH = "gb1d12d482d76";
+    private static final String LEGACY_KERNEL_MATCH = "g5fd39602326e";
+    private static final String UAR_EXPLOIT_LIB = "libuar204.so";
+    private static final String UAR_PAYLOAD_LIB = "libuar_root_payload.so";
+    private static final String LEGACY_EXPLOIT_LIB = "libtimer.so";
+    private static final String EXPLOIT_PATH = "/data/local/tmp/a/e";
+    private static final String UAR_PAYLOAD_PATH = "/data/local/tmp/uar_root_payload";
 
     private static volatile boolean running = false;
     private PowerManager.WakeLock wakeLock;
@@ -89,27 +96,30 @@ public class JailbreakService extends Service {
             }
 
             JailbreakState.recordAttemptStarted(this, bootId);
-            writeLog(logFile, "[service] starting CVE-2026-98260\n");
 
             if (!"aarch64".equals(Os.uname().machine)) {
                 fail(getString(R.string.jailbreak_unsupported_arch), logFile);
                 return;
             }
 
-            String prepError = prepareSharedFiles();
+            String release = Os.uname().release;
+            boolean useUar = release.contains(UAR_KERNEL_MATCH);
+            if (!useUar && !release.contains(LEGACY_KERNEL_MATCH)) {
+                fail(getString(R.string.jailbreak_unsupported_kernel, release), logFile);
+                return;
+            }
+            writeLog(
+                logFile,
+                "[service] starting " + (useUar ? "CVE-2026-143204" : "CVE-2026-98260") + "\n"
+            );
+
+            String prepError = prepareSharedFiles(useUar);
             if (prepError != null) {
                 fail(prepError, logFile);
                 return;
             }
 
-            String nativeLib = new File(
-                getApplicationInfo().nativeLibraryDir,
-                "libtimer.so"
-            ).getAbsolutePath();
-            String quotedLib = "'" + nativeLib.replace("'", "'\\''") + "'";
-            String command = "mkdir -p /data/local/tmp/a && cp " + quotedLib
-                + " /data/local/tmp/a/e && chmod 755 /data/local/tmp/a/e"
-                + " && exec /data/local/tmp/a/e fake";
+            String command = useUar ? buildUarCommand() : buildLegacyCommand();
 
             String logPath = logFile.getAbsolutePath();
             int rc = TimerLauncher.runMiniAdbShell(
@@ -148,16 +158,52 @@ public class JailbreakService extends Service {
         }
     }
 
-    private String prepareSharedFiles() {
-        File binSrc = new File(getApplicationInfo().nativeLibraryDir, "libtimer.so");
+    private String prepareSharedFiles(boolean useUar) {
+        String libDir = getApplicationInfo().nativeLibraryDir;
+        File binSrc = new File(libDir, useUar ? UAR_EXPLOIT_LIB : LEGACY_EXPLOIT_LIB);
         if (!binSrc.isFile()) {
-            return getString(R.string.jailbreak_libtimer_missing);
+            return getString(
+                useUar ? R.string.jailbreak_uar_missing : R.string.jailbreak_libtimer_missing
+            );
+        }
+        if (useUar && !new File(libDir, UAR_PAYLOAD_LIB).isFile()) {
+            return getString(R.string.jailbreak_uar_missing);
         }
         File key = new File(ADB_KEY);
         if (!key.isFile() || !key.canRead()) {
             return getString(R.string.jailbreak_setup_required);
         }
         return null;
+    }
+
+    private String buildLegacyCommand() {
+        String nativeLib = new File(
+            getApplicationInfo().nativeLibraryDir,
+            LEGACY_EXPLOIT_LIB
+        ).getAbsolutePath();
+        String quotedLib = "'" + nativeLib.replace("'", "'\\''") + "'";
+        return "mkdir -p /data/local/tmp/a && cp " + quotedLib
+            + " " + EXPLOIT_PATH + " && chmod 755 " + EXPLOIT_PATH
+            + " && exec " + EXPLOIT_PATH + " fake";
+    }
+
+    private String buildUarCommand() {
+        String nativeLib = new File(
+            getApplicationInfo().nativeLibraryDir,
+            UAR_EXPLOIT_LIB
+        ).getAbsolutePath();
+        String payloadLib = new File(
+            getApplicationInfo().nativeLibraryDir,
+            UAR_PAYLOAD_LIB
+        ).getAbsolutePath();
+        String quotedLib = "'" + nativeLib.replace("'", "'\\''") + "'";
+        String quotedPayload = "'" + payloadLib.replace("'", "'\\''") + "'";
+        return "mkdir -p /data/local/tmp/a && rm -f " + EXPLOIT_PATH + " " + UAR_PAYLOAD_PATH
+            + " && cp " + quotedLib + " " + EXPLOIT_PATH
+            + " && chmod 755 " + EXPLOIT_PATH
+            + " && cp " + quotedPayload + " " + UAR_PAYLOAD_PATH
+            + " && chmod 755 " + UAR_PAYLOAD_PATH
+            + " && exec " + EXPLOIT_PATH;
     }
 
     private void writeLog(File logFile, String text) {

@@ -93,7 +93,9 @@
     <string name="jailbreak_already_attempted">本次开机已经尝试过，请重启后再试。</string>
     <string name="jailbreak_setup_required">需要先完成一次性 ADB 设置：开启 TCP 5555，并让 /data/local/tmp/a 可写且放入已授权的 adbkey。</string>
     <string name="jailbreak_libtimer_missing">APK 中缺少 libtimer.so。</string>
-    <string name="jailbreak_unsupported_arch">CVE-2026-98260 只支持 arm64 设备。</string>
+    <string name="jailbreak_uar_missing">APK 中缺少 libuar204.so 或 libuar_root_payload.so。</string>
+    <string name="jailbreak_unsupported_arch">内核漏洞越狱只支持 arm64 设备。</string>
+    <string name="jailbreak_unsupported_kernel">不支持当前内核 %1$s。</string>
     <string name="jailbreak_native_log_failed">无法打开越狱日志文件。</string>
     <string name="jailbreak_previous_attempt_incomplete">上次尝试没有完成</string>
     <string name="jailbreak_flash_warning">当前处于**越狱模式**。在**未解锁 Bootloader** 的设备上刷写分区会破坏 AVB（Android 验证启动），可能导致设备**无法开机**。\n\n请确保 Bootloader 已解锁后再继续操作！</string>

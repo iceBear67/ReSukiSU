@@ -94,7 +94,9 @@
     <string name="jailbreak_already_attempted">An attempt was already made during this boot. Reboot before trying again.</string>
     <string name="jailbreak_setup_required">One-time ADB setup is required: enable TCP 5555 and make /data/local/tmp/a writable with an authorized adbkey.</string>
     <string name="jailbreak_libtimer_missing">libtimer.so is missing from the APK.</string>
-    <string name="jailbreak_unsupported_arch">CVE-2026-98260 only supports arm64 devices.</string>
+    <string name="jailbreak_uar_missing">libuar204.so or libuar_root_payload.so is missing from the APK.</string>
+    <string name="jailbreak_unsupported_arch">The kernel exploit only supports arm64 devices.</string>
+    <string name="jailbreak_unsupported_kernel">Unsupported kernel %1$s.</string>
     <string name="jailbreak_native_log_failed">Cannot open the exploit log file.</string>
     <string name="jailbreak_previous_attempt_incomplete">previous attempt did not finish</string>
     <string name="jailbreak_flash_warning">You are in **Jailbreak mode**. Flashing a partition on a device with a **locked bootloader** will break AVB (Android Verified Boot) and may cause the device to **fail to boot**.\n\nMake sure your bootloader is unlocked before proceeding!</string>

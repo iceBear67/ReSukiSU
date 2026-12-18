@@ -72,7 +72,10 @@ fun JailbreakLogScreen() {
                         FlashingStatus.SUCCESS
                     cleaned.contains("JAILBREAK_FAILED") ||
                     cleaned.contains("kernel profile not matched") ||
+                    cleaned.contains("unsupported kernel") ||
+                    cleaned.contains("profile release mismatch") ||
                     cleaned.contains("ksud missing") ||
+                    cleaned.contains("ksud staging failed") ||
                     cleaned.contains("adbd not on TCP") ||
                     cleaned.contains("key not authorized") -> FlashingStatus.FAILED
                     else -> FlashingStatus.FLASHING
